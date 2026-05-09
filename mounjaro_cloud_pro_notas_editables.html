@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seguimiento Mounjaro Cloud PRO | David Milán Academy</title>
+  
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+
+  <style>
+    :root {
+      --azul: #071f45; --azul-2: #0b2f66;
+      --dorado: #c9a74d; --dorado-2: #f6e7aa;
+      --fondo: #f4f7fb; --blanco: #ffffff;
+      --texto: #172033; --gris: #6b7280; --gris-2: #eef2f7;
+      --verde: #16a34a; --rojo: #dc2626;
+      --sombra-suave: 0 4px 15px rgba(7, 31, 69, 0.05);
+      --sombra-fuerte: 0 10px 30px rgba(7, 31, 69, 0.12);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--fondo); color: var(--texto);
+      min-height: 100vh; padding: 20px; line-height: 1.5;
+    }
+
+    .app { max-width: 1280px; width: 100%; margin: 0 auto; }
+
+    /* HERO PRINCIPAL */
+    .hero {
+      background: linear-gradient(135deg, var(--azul), var(--azul-2)); color: white;
+      border-radius: 24px; padding: 30px; box-shadow: var(--sombra-fuerte);
+      position: relative; overflow: hidden; margin-bottom: 24px;
+    }
+    .hero::after {
+      content: ""; position: absolute; width: 300px; height: 300px;
+      border-radius: 50%; background: rgba(201, 167, 77, 0.15);
+      top: -80px; right: -50px; filter: blur(30px); pointer-events: none;
+    }
+    .brand { color: var(--dorado-2); text-transform: uppercase; letter-spacing: 0.15em; font-size: 0.8rem; font-weight: 800; margin-bottom: 10px; }
+    .hero h1 { font-size: clamp(1.8rem, 4vw, 3rem); line-height: 1.1; margin-bottom: 12px; position: relative; z-index: 2; }
+    .hero p { max-width: 700px; color: rgba(255,255,255,0.8); font-size: 1rem; position: relative; z-index: 2; margin-bottom: 20px; }
+    .badge { font-size: 1rem; background: var(--dorado); color: var(--azul); padding: 4px 10px; border-radius: 8px; vertical-align: middle; margin-left: 8px; font-weight: 900; }
+
+    /* KPIS SUPERIORES */
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; position: relative; z-index: 2; }
+    .kpi { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); border-radius: 16px; padding: 16px; backdrop-filter: blur(10px); }
+    .kpi span { display: block; color: rgba(255,255,255,0.8); font-size: 0.8rem; margin-bottom: 4px; text-transform: uppercase; font-weight: 600; }
+    .kpi strong { display: block; color: var(--dorado-2); font-size: 1.6rem; line-height: 1.1; }
+
+    /* ESTRUCTURA GRID */
+    .grid { display: grid; grid-template-columns: 350px 1fr; gap: 24px; align-items: start; }
+
+    /* TARJETAS */
+    .card { background: var(--blanco); border: 1px solid rgba(7,31,69,0.06); border-radius: 20px; padding: 24px; box-shadow: var(--sombra-suave); margin-bottom: 24px; }
+    .card h2 { color: var(--azul); margin-bottom: 20px; font-size: 1.25rem; display: flex; align-items: center; gap: 8px; border-bottom: 2px solid var(--gris-2); padding-bottom: 12px; }
+
+    /* FORMULARIOS */
+    label { display: block; font-weight: 700; color: var(--azul); margin: 0 0 6px 2px; font-size: 0.85rem; text-transform: uppercase; }
+    input, select, textarea { width: 100%; border: 2px solid #eef2f7; background: #fbfdff; border-radius: 12px; padding: 12px 14px; font: inherit; color: var(--texto); transition: all 0.2s; font-size: 1rem; }
+    input:focus, select:focus, textarea:focus { border-color: var(--dorado); box-shadow: 0 0 0 4px rgba(201,167,77,0.1); outline: none; }
+    textarea { min-height: 90px; resize: vertical; }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .full-width { grid-column: span 2; }
+
+    /* BOTONES */
+    .buttons { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+    button { border: 0; border-radius: 12px; padding: 12px 16px; font-weight: 800; font-size: 0.95rem; cursor: pointer; transition: all 0.2s ease; flex: 1; text-align: center; }
+    button:active { transform: scale(0.97); }
+    .btn-primary { background: var(--azul); color: white; }
+    .btn-gold { background: var(--dorado); color: var(--azul); }
+    .btn-light { background: var(--gris-2); color: var(--azul); }
+    .btn-danger { background: #fee2e2; color: #991b1b; padding: 8px 12px; border-radius: 8px; font-size: 0.85rem; flex: none; }
+
+    /* PANEL MÉTRICAS */
+    .panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 24px; }
+    .metric { background: #f8fafc; border: 1px solid #edf1f7; border-radius: 16px; padding: 16px; text-align: center; }
+    .metric span { display: block; color: var(--gris); font-size: 0.75rem; text-transform: uppercase; font-weight: 800; margin-bottom: 6px; }
+    .metric strong { color: var(--azul); font-size: 1.5rem; line-height: 1; }
+    .metric.highlight { background: #fff8e5; border-color: rgba(201,167,77,0.4); }
+    .metric.highlight strong { color: var(--rojo); }
+
+    /* TABLAS */
+    .table-wrap { overflow-x: auto; border-radius: 16px; border: 1px solid #e5eaf2; background: white; margin-bottom: 16px; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; border-collapse: collapse; text-align: left; min-width: 920px; }
+    th { background: #f8fafc; color: var(--gris); font-weight: 800; padding: 14px; font-size: 0.86rem; text-transform: uppercase; border-bottom: 2px solid #e5eaf2; white-space: nowrap; }
+    td { padding: 14px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; font-size: 0.92rem; white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #fbfdff; }
+    
+    .loss { color: var(--verde); font-weight: 900; background: #f0fdf4; padding: 4px 8px; border-radius: 6px; }
+    .gain { color: var(--rojo); font-weight: 900; background: #fef2f2; padding: 4px 8px; border-radius: 6px; }
+    .badge-dose { background: var(--dorado-2); color: var(--azul); padding: 4px 8px; border-radius: 8px; font-weight: 900; }
+    .muted { color: var(--gris); }
+
+    /* NOTAS EDITABLES EN TABLA */
+    .note-edit {
+      width: 240px;
+      min-height: 76px;
+      border: 2px solid #eef2f7;
+      background: #fbfdff;
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 0.85rem;
+      resize: vertical;
+      white-space: normal;
+      line-height: 1.4;
+    }
+
+    .note-edit:focus {
+      border-color: var(--dorado);
+      box-shadow: 0 0 0 4px rgba(201,167,77,0.1);
+      outline: none;
+    }
+
+    .btn-save-note {
+      background: var(--dorado);
+      color: var(--azul);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      flex: none;
+      margin-bottom: 6px;
+      width: 100%;
+      display: block;
+    }
+
+    .action-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 115px;
+    }
+
+    .save-status {
+      display: block;
+      margin-top: 5px;
+      font-size: 0.75rem;
+      color: var(--verde);
+      font-weight: 800;
+      min-height: 18px;
+      white-space: normal;
+    }
+
+    /* CALENDARIO AGENDA */
+    .calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 16px; }
+    .cal-head { font-weight: 900; color: var(--gris); text-align: center; font-size: 0.75rem; text-transform: uppercase; padding: 6px 0; }
+    .day { min-height: 70px; background: #fbfdff; border: 1px solid #e5eaf2; border-radius: 10px; padding: 6px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+    .day:hover { border-color: var(--dorado); background: white; }
+    .day.empty { background: transparent; border: 0; cursor: default; }
+    
+    .num { font-weight: 900; color: var(--azul); font-size: 0.9rem; margin-bottom: 4px; }
+    .indicator-row { display: flex; gap: 3px; margin-top: 4px; }
+    .ind { width: 6px; height: 6px; border-radius: 50%; }
+    .ind-dose { background: var(--azul); width: 14px; height: 6px; border-radius: 3px; }
+    .ind-buy { background: var(--rojo); }
+    .ind-note { background: var(--dorado); }
+
+    .calendar-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; background: #f8fafc; padding: 10px; border-radius: 12px; }
+
+    /* MODAL */
+    dialog { border: 0; border-radius: 20px; padding: 0; width: 90%; max-width: 500px; box-shadow: var(--sombra-fuerte); margin: auto; }
+    dialog::backdrop { background: rgba(7,31,69,0.6); backdrop-filter: blur(4px); }
+    .modal { padding: 24px; }
+    .modal h3 { color: var(--azul); margin-bottom: 16px; border-bottom: 2px solid var(--gris-2); padding-bottom: 8px; }
+
+    .chart-container { position: relative; height: 280px; width: 100%; margin-bottom: 24px; }
+    .footer { margin: 30px 0 20px; text-align: center; color: var(--gris); font-weight: 800; font-size: 0.85rem; }
+
+    @media (max-width: 1024px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 600px) {
+      body { padding: 10px; }
+      .hero { padding: 20px; border-radius: 18px; }
+      .hero h1 { font-size: 2rem; }
+      .card { padding: 15px; border-radius: 16px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .full-width { grid-column: span 1; }
+      .buttons { flex-direction: column; }
+      button { width: 100%; }
+      .day { min-height: 50px; padding: 4px; }
+      .num { font-size: 0.8rem; }
+      .note-edit { width: 220px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="hero">
+      <div class="brand">David Milán Academy</div>
+      <h1>Seguimiento Mounjaro <span class="badge">CLOUD PRO</span></h1>
+      <p>Panel conectado en tiempo real. Controla pinchazos, medidas, agenda diaria y gastos del tratamiento.</p>
+      <div class="kpis">
+        <div class="kpi"><span>Peso inicial</span><strong id="heroStart">—</strong></div>
+        <div class="kpi"><span>Peso actual</span><strong id="heroCurrent">—</strong></div>
+        <div class="kpi"><span>Total perdido</span><strong id="heroLost">—</strong></div>
+        <div class="kpi"><span>Última semana</span><strong id="heroWeek">—</strong></div>
+        <div class="kpi"><span>% Progreso</span><strong id="heroProgress">—</strong></div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <aside>
+        <div class="card form-card">
+          <h2>➕ Registro Clínico Completo</h2>
+          <div class="form-grid">
+            <div class="full-width">
+              <label>Fecha</label>
+              <input id="date" type="date" />
+            </div>
+            <div>
+              <label>Semana</label>
+              <input id="week" type="number" placeholder="Ej. 8" />
+            </div>
+            <div>
+              <label>Peso (kg)</label>
+              <input id="weight" type="number" step="0.01" inputmode="decimal" placeholder="Ej. 88.85" />
+            </div>
+            <div>
+              <label>Dosis (mg)</label>
+              <select id="dose" onchange="autoCalculateClicks()">
+                <option value="">Ninguna</option>
+                <option value="2.5">2.5 mg</option>
+                <option value="5">5 mg</option>
+                <option value="7.5">7.5 mg</option>
+                <option value="10">10 mg</option>
+                <option value="12.5">12.5 mg</option>
+                <option value="15">15 mg</option>
+              </select>
+            </div>
+            <div>
+              <label>Clicks</label>
+              <input id="clicks" type="number" inputmode="numeric" placeholder="Auto o manual" />
+            </div>
+            <div>
+              <label>Cintura (cm)</label>
+              <input id="waist" type="number" step="0.1" inputmode="decimal" placeholder="Opcional" />
+            </div>
+            <div>
+              <label>Cadera (cm)</label>
+              <input id="hip" type="number" step="0.1" inputmode="decimal" placeholder="Opcional" />
+            </div>
+            <div class="full-width">
+              <label>Apetito</label>
+              <select id="appetite">
+                <option value="">Sin valorar</option>
+                <option>Muy bajo</option>
+                <option>Bajo</option>
+                <option>Normal</option>
+                <option>Alto</option>
+              </select>
+            </div>
+          </div>
+          <label>Notas de la medición</label>
+          <textarea id="notes" placeholder="Ej. náuseas, energía, hambre..."></textarea>
+          <div class="buttons">
+            <button class="btn-primary" onclick="saveRecord()">Guardar en la nube</button>
+            <button class="btn-light" onclick="clearForm()">Limpiar</button>
+          </div>
+        </div>
+
+        <div class="card form-card">
+          <h2>🛒 Registrar Compra Pluma</h2>
+          <div class="form-grid">
+            <div class="full-width">
+              <label>Fecha compra</label>
+              <input id="buyDate" type="date" />
+            </div>
+            <div>
+              <label>Pluma</label>
+              <select id="buyPen" onchange="autoCalculatePrice()">
+                <option value="">Elegir mg</option>
+                <option value="2.5">2.5 mg</option>
+                <option value="5">5 mg</option>
+                <option value="7.5">7.5 mg</option>
+                <option value="10">10 mg</option>
+                <option value="12.5">12.5 mg</option>
+                <option value="15">15 mg</option>
+              </select>
+            </div>
+            <div>
+              <label>Precio (€)</label>
+              <input id="buyPrice" type="number" step="0.01" inputmode="decimal" placeholder="Ej. 358.71" />
+            </div>
+          </div>
+          <div class="buttons">
+            <button class="btn-gold" onclick="savePurchase()">Añadir Compra</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>📅 Agenda Interactiva</h2>
+          <div class="calendar-top">
+            <button class="btn-light" style="padding: 8px 16px; flex:none;" onclick="changeMonth(-1)">←</button>
+            <strong id="monthTitle" style="color: var(--azul); font-size: 1.1rem;"></strong>
+            <button class="btn-light" style="padding: 8px 16px; flex:none;" onclick="changeMonth(1)">→</button>
+          </div>
+          <div class="calendar" id="calendar"></div>
+          <p style="text-align: center; font-size: 0.85rem; color: var(--gris); margin-top: 15px; font-weight: 800;">
+            🟦 Pinchazo &nbsp;|&nbsp; 🟥 Compra &nbsp;|&nbsp; 🟨 Nota
+          </p>
+        </div>
+      </aside>
+
+      <section>
+        <div class="card">
+          <h2>📊 Análisis y Resultados</h2>
+          <div class="panel">
+            <div class="metric"><span>Inicio</span><strong id="startDate">—</strong></div>
+            <div class="metric"><span>Peso Inicial</span><strong id="startWeight">—</strong></div>
+            <div class="metric"><span>Perdido</span><strong id="totalLossPanel">—</strong></div>
+            <div class="metric highlight"><span>Inversión Total</span><strong id="totalCost">—</strong></div>
+          </div>
+
+          <div class="chart-container">
+            <canvas id="weightChart"></canvas>
+          </div>
+          
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
+             <h3 style="color: var(--azul); font-size: 1.28rem; margin:0;">Historial Clínico</h3>
+             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button class="btn-light" style="padding: 8px 16px; font-size: 0.95rem; flex:none;" onclick="exportCSV()">Exportar CSV</button>
+                <button class="btn-light" style="padding: 8px 16px; font-size: 0.95rem; flex:none;" onclick="exportPDF()">Exportar PDF</button>
+             </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Semana</th>
+                  <th>Peso</th>
+                  <th>↓ Sem.</th>
+                  <th>↓ Total</th>
+                  <th>Dosis</th>
+                  <th>Clicks</th>
+                  <th>Cintura</th>
+                  <th>Cadera</th>
+                  <th>Apetito</th>
+                  <th>Notas editables</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody id="tableBody">
+                 <tr><td colspan="12" style="text-align:center; padding: 30px;">Cargando nube...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="color: var(--azul); font-size: 1.28rem; margin-bottom: 16px;">💶 Historial de Compras</h3>
+          <div class="table-wrap">
+            <table style="min-width: auto;">
+              <thead>
+                <tr>
+                  <th>Fecha Compra</th>
+                  <th>Pluma Adquirida</th>
+                  <th>Precio (€)</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody id="purchaseBody">
+                <tr><td colspan="4" style="text-align:center; padding: 20px;">Cargando nube...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <div class="footer">DAVID MILÁN ACADEMY · Sistema Cloud Privado 2026</div>
+  </main>
+
+  <dialog id="dayDialog">
+    <div class="modal">
+      <h3 id="dialogTitle">Anotación Diaria</h3>
+      <label>Escribe una nota para este día:</label>
+      <textarea id="dayNote" placeholder="Ej. Sensaciones, estado de ánimo, comidas..."></textarea>
+      <div class="buttons">
+        <button class="btn-primary" onclick="saveDayNote()">Guardar Nota</button>
+        <button class="btn-light" onclick="closeDialog()">Cancelar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    // 🔐 CONEXIÓN SUPABASE
+    const supabaseUrl = "https://qkkiiedocnuotiiogzyx.supabase.co";
+    const supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFra2lpZWRvY251b3RpaW9nenl4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzczMzQ2OTYsImV4cCI6MjA5MjkxMDY5Nn0.tMdh6KHjJUJVUviGHU4YZ642SNXJyLxtXVZ9HX90hmM";
+    const supabaseClient = supabase.createClient(supabaseUrl, supabaseKey);
+
+    let dataRecords = [];
+    let dataPurchases = [];
+    let dataNotes = [];
+    
+    let currentMonth = new Date().getMonth();
+    let currentYear = new Date().getFullYear();
+    let selectedDay = null;
+    let chartInstance = null;
+
+    // FORMATOS
+    const formatKg = value => value === '' || value === null || isNaN(Number(value)) ? '—' : Number(value).toFixed(2).replace('.', ',') + ' kg';
+    const formatCm = value => value === '' || value === null || isNaN(Number(value)) ? '—' : Number(value).toFixed(1).replace('.', ',') + ' cm';
+    const formatEuro = value => value === '' || value === null || isNaN(Number(value)) ? '—' : Number(value).toFixed(2).replace('.', ',') + ' €';
+    const formatDate = value => value ? new Date(value + 'T00:00:00').toLocaleDateString('es-ES') : '—';
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+    }
+
+    // AUTOCOMPLETADO
+    function autoCalculateClicks() {
+      const clickMap = { '2.5': 15, '5': 30, '7.5': 45, '10': 60 };
+      const val = document.getElementById('dose').value;
+      if (clickMap[val]) document.getElementById('clicks').value = clickMap[val];
+    }
+
+    function autoCalculatePrice() {
+      const priceMap = { '2.5': 207.91, '5': 271.35, '7.5': 358.71, '10': 358.71, '12.5': 446.07, '15': 446.07 };
+      const val = document.getElementById('buyPen').value;
+      if (priceMap[val]) document.getElementById('buyPrice').value = priceMap[val];
+    }
+
+    const sortedRecords = () => [...dataRecords].sort((a,b) => new Date(a.date) - new Date(b.date));
+    const sortedPurchases = () => [...dataPurchases].sort((a,b) => new Date(a.date) - new Date(b.date));
+    const recordsWithWeight = () => sortedRecords().filter(r => r.weight !== '' && r.weight !== null && !isNaN(Number(r.weight)));
+
+    // 📡 1. CARGAR DATOS (NUBE)
+    async function loadData() {
+      const { data: rData, error: rError } = await supabaseClient.from('records').select('*').order('date');
+      const { data: pData, error: pError } = await supabaseClient.from('purchases').select('*').order('date');
+      const { data: nData, error: nError } = await supabaseClient.from('day_notes').select('*');
+      
+      if (rError) console.error('Error cargando records:', rError);
+      if (pError) console.error('Error cargando purchases:', pError);
+      if (nError) console.error('Error cargando day_notes:', nError);
+
+      if (rData) dataRecords = rData;
+      if (pData) dataPurchases = pData;
+      if (nData) dataNotes = nData;
+      
+      renderAll();
+    }
+
+    // 💾 2. GUARDAR DATOS CLÍNICOS
+    async function saveRecord() {
+      const record = {
+        date: document.getElementById('date').value,
+        week: document.getElementById('week').value || null,
+        weight: document.getElementById('weight').value || null,
+        dose: document.getElementById('dose').value || null,
+        clicks: document.getElementById('clicks').value || null,
+        waist: document.getElementById('waist').value || null,
+        hip: document.getElementById('hip').value || null,
+        appetite: document.getElementById('appetite').value || null,
+        notes: document.getElementById('notes').value.trim() || null
+      };
+
+      if (!record.date) { alert('Añade una fecha.'); return; }
+      
+      const existing = dataRecords.find(r => r.date === record.date);
+      let result;
+
+      if (existing && existing.id) {
+         result = await supabaseClient.from('records').update(record).eq('id', existing.id);
+      } else {
+         result = await supabaseClient.from('records').insert([record]);
+      }
+
+      if (result.error) {
+        alert('Error al guardar el registro clínico.');
+        console.error(result.error);
+        return;
+      }
+
+      clearForm();
+      loadData();
+    }
+
+    async function updateRecordNote(id) {
+      const textarea = document.getElementById(`note-${id}`);
+      const status = document.getElementById(`status-${id}`);
+      if (!textarea) return;
+
+      const newNote = textarea.value.trim();
+
+      if (status) status.textContent = 'Guardando...';
+
+      const { error } = await supabaseClient
+        .from('records')
+        .update({ notes: newNote || null })
+        .eq('id', id);
+
+      if (error) {
+        if (status) status.textContent = 'Error al guardar';
+        alert('Error al actualizar la nota.');
+        console.error(error);
+        return;
+      }
+
+      const localRecord = dataRecords.find(r => r.id === id);
+      if (localRecord) localRecord.notes = newNote || null;
+
+      if (status) {
+        status.textContent = 'Nota guardada ✓';
+        setTimeout(() => {
+          const currentStatus = document.getElementById(`status-${id}`);
+          if (currentStatus) currentStatus.textContent = '';
+        }, 1800);
+      }
+
+      renderCalendar();
+    }
+
+    async function deleteRecord(id) {
+      if(confirm('¿Borrar este registro?')){
+        const { error } = await supabaseClient.from('records').delete().eq('id', id);
+        if (error) {
+          alert('Error al borrar el registro.');
+          console.error(error);
+          return;
+        }
+        loadData();
+      }
+    }
+
+    // 💾 3. GUARDAR COMPRAS
+    async function savePurchase() {
+      const purchase = {
+        date: document.getElementById('buyDate').value,
+        pen: document.getElementById('buyPen').value || null,
+        price: document.getElementById('buyPrice').value || null
+      };
+
+      if (!purchase.date || !purchase.price) { alert('Rellena fecha y precio.'); return; }
+
+      const { error } = await supabaseClient.from('purchases').insert([purchase]);
+      if (error) {
+        alert('Error al guardar la compra.');
+        console.error(error);
+        return;
+      }
+
+      clearPurchaseForm();
+      loadData();
+    }
+
+    async function deletePurchase(id) {
+      if(confirm('¿Borrar compra?')) {
+        const { error } = await supabaseClient.from('purchases').delete().eq('id', id);
+        if (error) {
+          alert('Error al borrar la compra.');
+          console.error(error);
+          return;
+        }
+        loadData();
+      }
+    }
+
+    // 💾 4. GUARDAR NOTAS AGENDA (NUBE)
+    async function saveDayNote() {
+      if (!selectedDay) return;
+      const noteText = document.getElementById('dayNote').value.trim();
+      
+      const { error } = await supabaseClient.from('day_notes').upsert(
+        { date: selectedDay, note: noteText || null }, 
+        { onConflict: 'date' }
+      );
+
+      if (error) {
+        alert('Error al guardar la nota diaria.');
+        console.error(error);
+        return;
+      }
+      
+      closeDialog();
+      loadData();
+    }
+
+    function clearForm() {
+      ['date','week','weight','dose','clicks','waist','hip','appetite','notes'].forEach(id => document.getElementById(id).value = '');
+    }
+
+    function clearPurchaseForm() {
+      ['buyDate','buyPen','buyPrice'].forEach(id => document.getElementById(id).value = '');
+    }
+
+    // 🎨 RENDERIZAR TODO
+    function renderAll() {
+      const weighted = recordsWithWeight();
+      const first = weighted[0];
+      const last = weighted[weighted.length - 1];
+      const previous = weighted[weighted.length - 2];
+      
+      const weeklyLoss = last && previous ? Number(previous.weight) - Number(last.weight) : null;
+      const totalLoss = last && first ? Number(first.weight) - Number(last.weight) : null;
+      const progress = totalLoss !== null && first ? ((totalLoss / Number(first.weight)) * 100).toFixed(1) + '%' : '—';
+
+      // Actualizar KPIS
+      document.getElementById('heroStart').textContent = first ? formatKg(first.weight) : '—';
+      document.getElementById('heroCurrent').textContent = last ? formatKg(last.weight) : '—';
+      document.getElementById('heroLost').textContent = totalLoss !== null ? formatKg(totalLoss) : '—';
+      document.getElementById('heroWeek').textContent = weeklyLoss !== null ? formatKg(weeklyLoss) : '—';
+      document.getElementById('heroProgress').textContent = progress;
+
+      document.getElementById('startDate').textContent = first ? formatDate(first.date) : '—';
+      document.getElementById('startWeight').textContent = first ? formatKg(first.weight) : '—';
+      document.getElementById('totalLossPanel').textContent = totalLoss !== null ? formatKg(totalLoss) : '—';
+
+      const totalMoney = dataPurchases.reduce((sum, item) => sum + Number(item.price || 0), 0);
+      document.getElementById('totalCost').textContent = formatEuro(totalMoney);
+
+      // TABLA REGISTROS
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = '';
+      if(dataRecords.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="12" style="text-align:center; padding: 20px;">Sin datos.</td></tr>`;
+      } else {
+        let prevW = null;
+        let startW = first ? Number(first.weight) : null;
+
+        sortedRecords().forEach((r) => {
+          const hasWeight = r.weight !== '' && r.weight !== null && !isNaN(Number(r.weight));
+          const w = hasWeight ? Number(r.weight) : null;
+          const wLoss = hasWeight && prevW !== null ? prevW - w : null;
+          const tLoss = hasWeight && startW !== null ? startW - w : null;
+          
+          let wClass = 'muted';
+          if(wLoss !== null) wClass = wLoss >= 0 ? 'loss' : 'gain';
+          let tClass = 'muted';
+          if(tLoss !== null) tClass = tLoss >= 0 ? 'loss' : 'gain';
+
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td><strong>${formatDate(r.date)}</strong></td>
+            <td>${r.week || '—'}</td>
+            <td><strong>${formatKg(r.weight)}</strong></td>
+            <td><span class="${wClass}">${wLoss === null ? '—' : (wLoss >= 0 ? '↓ ' : '↑ ') + formatKg(Math.abs(wLoss))}</span></td>
+            <td><span class="${tClass}">${tLoss === null ? '—' : (tLoss >= 0 ? '↓ ' : '↑ ') + formatKg(Math.abs(tLoss))}</span></td>
+            <td>${r.dose ? `<span class="badge-dose">${r.dose} mg</span>` : '—'}</td>
+            <td>${r.clicks || '—'}</td>
+            <td>${formatCm(r.waist)}</td>
+            <td>${formatCm(r.hip)}</td>
+            <td>${r.appetite || '—'}</td>
+            <td style="white-space: normal; min-width: 260px;">
+              <textarea
+                id="note-${r.id}"
+                class="note-edit"
+                placeholder="Escribe o modifica la nota..."
+              >${escapeHtml(r.notes || '')}</textarea>
+              <span id="status-${r.id}" class="save-status"></span>
+            </td>
+            <td>
+              <div class="action-stack">
+                <button class="btn-save-note" onclick="updateRecordNote('${r.id}')">Guardar nota</button>
+                <button class="btn-danger" onclick="deleteRecord('${r.id}')">Borrar</button>
+              </div>
+            </td>
+          `;
+          tbody.appendChild(tr);
+          if (hasWeight) prevW = w;
+        });
+      }
+
+      // TABLA COMPRAS
+      const pBody = document.getElementById('purchaseBody');
+      pBody.innerHTML = '';
+      if(dataPurchases.length === 0) {
+        pBody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding: 20px;">No hay compras registradas.</td></tr>`;
+      } else {
+        sortedPurchases().forEach((p) => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td><strong>${formatDate(p.date)}</strong></td>
+            <td>Pluma de ${p.pen || '—'} mg</td>
+            <td style="color:var(--azul); font-weight:bold;">${formatEuro(p.price)}</td>
+            <td><button class="btn-danger" onclick="deletePurchase('${p.id}')">Borrar</button></td>
+          `;
+          pBody.appendChild(tr);
+        });
+      }
+
+      renderChart();
+      renderCalendar();
+    }
+
+    // 📈 GRÁFICA
+    function renderChart() {
+      const weighted = recordsWithWeight();
+      const canvas = document.getElementById('weightChart');
+      if (!canvas) return;
+
+      const ctx = canvas.getContext('2d');
+      const labels = weighted.map(r => formatDate(r.date));
+      const data = weighted.map(r => Number(r.weight));
+
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Peso (kg)',
+            data: data,
+            borderColor: '#c9a74d',
+            backgroundColor: 'rgba(201, 167, 77, 0.2)',
+            borderWidth: 3,
+            pointBackgroundColor: '#071f45',
+            pointRadius: 4,
+            fill: true,
+            tension: 0.3
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { 
+            y: { title: { display: true, text: 'Kg', font: {weight: 'bold'} } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    // 📅 CALENDARIO AGENDA
+    function changeMonth(delta) {
+      currentMonth += delta;
+      if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+      if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      const calendar = document.getElementById('calendar');
+      const title = document.getElementById('monthTitle');
+      calendar.innerHTML = '';
+      
+      const monthNames = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+      title.textContent = `${monthNames[currentMonth]} ${currentYear}`;
+
+      ['L','M','X','J','V','S','D'].forEach(d => {
+        const head = document.createElement('div');
+        head.className = 'cal-head';
+        head.textContent = d;
+        calendar.appendChild(head);
+      });
+
+      const firstDay = new Date(currentYear, currentMonth, 1);
+      const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+      const startOffset = (firstDay.getDay() + 6) % 7;
+      
+      for (let i = 0; i < startOffset; i++) {
+        const empty = document.createElement('div');
+        empty.className = 'day empty';
+        calendar.appendChild(empty);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+        
+        const hasRec = dataRecords.find(r => r.date === dateStr);
+        const hasBuy = dataPurchases.find(p => p.date === dateStr);
+        const hasNote = dataNotes.find(n => n.date === dateStr && n.note && n.note.trim() !== "");
+        
+        const div = document.createElement('div'); 
+        div.className = 'day'; 
+        div.onclick = () => openDay(dateStr);
+        
+        let htmlContent = `<div class="num">${day}</div><div class="indicator-row">`;
+        
+        if (hasRec && hasRec.dose) htmlContent += `<div class="ind ind-dose"></div>`;
+        if (hasBuy) htmlContent += `<div class="ind ind-buy"></div>`;
+        if (hasNote) htmlContent += `<div class="ind ind-note"></div>`;
+        
+        htmlContent += `</div>`;
+        div.innerHTML = htmlContent; 
+        calendar.appendChild(div);
+      }
+    }
+
+    function openDay(date) {
+      selectedDay = date;
+      document.getElementById('dialogTitle').textContent = 'Agenda · ' + formatDate(date);
+      const note = dataNotes.find(n => n.date === date);
+      document.getElementById('dayNote').value = note ? note.note || '' : '';
+      document.getElementById('dayDialog').showModal();
+    }
+    
+    function closeDialog() {
+      document.getElementById('dayDialog').close();
+    }
+
+    // 🖨️ PDF Y CSV
+    function exportPDF() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF('landscape');
+
+      doc.setFontSize(16);
+      doc.setTextColor(7, 31, 69);
+      doc.text("Historial Mounjaro - David Milán Academy", 14, 20);
+
+      const tableData = sortedRecords().map(r => [
+        formatDate(r.date),
+        r.week || '-',
+        r.weight ? r.weight + ' kg' : '-',
+        r.dose ? r.dose + ' mg' : '-',
+        r.clicks || '-',
+        r.waist ? r.waist + ' cm' : '-', 
+        r.hip ? r.hip + ' cm' : '-',
+        r.appetite || '-',
+        r.notes || '-'
+      ]);
+
+      doc.autoTable({
+        startY: 30,
+        head: [['Fecha', 'Semana', 'Peso', 'Dosis', 'Clicks', 'Cintura', 'Cadera', 'Apetito', 'Notas']],
+        body: tableData,
+        theme: 'grid',
+        headStyles: { fillColor: [7, 31, 69] },
+        styles: { fontSize: 9 }
+      });
+
+      doc.save("Reporte_Mounjaro_Cloud.pdf");
+    }
+
+    function exportCSV() {
+      const header = ['Fecha','Semana','Peso','Mounjaro mg','Clicks','Cintura','Cadera','Apetito','Notas'];
+      const rows = sortedRecords().map(r => [r.date, r.week, r.weight, r.dose, r.clicks, r.waist, r.hip, r.appetite, r.notes]);
+      const csv = [header, ...rows].map(row => row.map(cell => `"${String(cell ?? '').replaceAll('"','""')}"`).join(';')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Datos_Mounjaro_Cloud.csv';
+      a.click();
+    }
+
+    // INICIO
+    loadData();
+  </script>
+</body>
+</html>
